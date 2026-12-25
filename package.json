@@ -1,7 +1,7 @@
 {
   "scripts": {
     "build": "esbuild main.js --bundle --minify --outfile=site.js",
-    "test": "node transitions.cjs && node gestures.cjs",
+    "test": "node transitions.cjs && node gestures.cjs && node studio.cjs",
     "start": "node preview.cjs"
   },
   "dependencies": {

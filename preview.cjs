@@ -11,7 +11,7 @@ require("node:http")
   .createServer((req, res) => {
     const name = req.url.split("?")[0].slice(1) || "index.html";
     const type = types[name.split(".").pop()];
-    if (!/^[a-z0-9]+\.[a-z0-9]+$/.test(name) || !type) {
+    if (!/^(?:[a-z0-9]+\.[a-z0-9]+|thumbnails\/[0-5]\.png)$/.test(name) || !type) {
       res.writeHead(404).end();
       return;
     }

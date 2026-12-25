@@ -67,7 +67,7 @@ const assert = require("node:assert/strict");
       );
     await test(async () => {
       await p.click("#menu");
-      await p.locator("#content button").nth(3).click();
+      await p.locator("#list button").filter({ hasText: "Selva" }).click();
     }, ["Rosso", "Selva"]);
     await test(() => p.keyboard.press("ArrowLeft"), ["Selva", "Ambra"]);
     await test(

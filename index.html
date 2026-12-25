@@ -7,6 +7,7 @@
   />
   <title>Velora — Коллекция часов</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="studio.css" />
   <body>
     <main>
       <div id="stage">
@@ -23,7 +24,17 @@
             /></svg
           >VELORA
         </button>
-        <button id="menu">
+        <button
+          id="night"
+          title="Ночной режим"
+          aria-label="Ночной режим"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z" />
+          </svg>
+        </button>
+        <button id="menu" aria-label="Коллекция">
           <svg viewBox="0 0 24 24">
             <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg
           >Коллекция
@@ -38,10 +49,20 @@
         <div id="ref"></div>
         <h1>Rosso</h1>
         <p id="spec"></p>
+        <div id="swatches" role="group" aria-label="Выбор модели"></div>
         <button id="details">
           О модели <svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" /></svg>
         </button>
       </article>
+      <div id="pins"></div>
+      <div id="study">
+        <button id="macro">Детали</button
+        ><button id="layers">Устройство</button>
+        <button id="reset" title="Сбросить вид (Esc)" aria-label="Сбросить вид">
+          ↺
+        </button>
+      </div>
+      <div id="caption" aria-live="polite"></div>
       <footer>
         <nav>
           <button class="circle" id="prev" aria-label="Предыдущая модель">

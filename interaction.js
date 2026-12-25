@@ -91,7 +91,11 @@ export function inspect(stage, motion, update) {
       );
       drag.lastX = e.clientX;
       drag.t = e.timeStamp;
-    } else if (e.pointerType === "mouse" && !motion.matches) {
+    } else if (
+      e.pointerType === "mouse" &&
+      !motion.matches &&
+      !state.pins?.length
+    ) {
       const r = stage.getBoundingClientRect();
       hoverX = ((e.clientX - r.left) / r.width - 0.5) * 0.42;
       hoverY = ((e.clientY - r.top) / r.height - 0.5) * 0.26;
@@ -159,5 +163,11 @@ export function inspect(stage, motion, update) {
     shadow.style.transform = `translateX(${side * 10}%) scaleX(${1 + 0.32 * side * side}) scaleY(${1 + state.pitch})`;
     shadow.style.opacity = (1 - z) * (0.95 - 0.28 * Math.abs(side));
   }
-  return { step, pose, state, reset: () => zoom(false) };
+  function reset(value = false) {
+    velocity = state.pitch = state.yaw = 0;
+    drag = null;
+    stage.classList.remove("dragging");
+    zoom(value);
+  }
+  return { step, pose, state, reset };
 }

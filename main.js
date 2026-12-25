@@ -1,4 +1,5 @@
 import { viewer, fallback } from "./watch.js";
+import { studio } from "./studio.js";
 import { inspect, rotation, reveal } from "./interaction.js";
 const $ = (s) => document.querySelector(s),
   canvas = $("canvas"),
@@ -78,7 +79,9 @@ try {
 }
 let likes = [];
 try {
-  likes = JSON.parse(localStorage.velora || "[]");
+  const saved = JSON.parse(localStorage.velora || "[]");
+  if (Array.isArray(saved))
+    likes = saved.filter((i) => Number.isInteger(i) && i >= 0 && i < count);
 } catch {}
 const fmt = (n) => String(n).padStart(2, "0"),
   clamp = (x) => Math.max(0, Math.min(count - 1, x)),
@@ -91,6 +94,24 @@ let shown = -1,
   spinStart = null,
   transition = null;
 const inspection = inspect(stage, motion, update);
+const lab = studio({
+  models,
+  inspection,
+  update,
+  go,
+  hidePanel,
+  render,
+  current: () => shown,
+  likes: () => likes,
+});
+function readLink() {
+  const index = models.findIndex(
+    (m) => m[0].toLowerCase() === location.hash.slice(1).toLowerCase(),
+  );
+  if (index >= 0) go(index);
+}
+readLink();
+addEventListener("hashchange", readLink);
 function favorite() {
   const active = likes.includes(shown);
   $("#like").setAttribute("aria-pressed", active);
@@ -101,6 +122,7 @@ function favorite() {
 }
 function display(i) {
   shown = i;
+  lab.display(i);
   favorite();
   const [name, material, size] = models[i];
   const title = $("h1");
@@ -188,8 +210,15 @@ function draw(t) {
     2;
   const radians = (angle + extra) * 2 * Math.PI;
   inspection.pose(radians);
+  const adjusting = lab.step(t);
   render(from, radians, new Date(), to, mix, inspection.state);
-  if (inspecting || transition || shown !== destination || spinStart !== null)
+  if (
+    adjusting ||
+    inspecting ||
+    transition ||
+    shown !== destination ||
+    spinStart !== null
+  )
     update();
 }
 function update() {
@@ -256,7 +285,10 @@ addEventListener("pointerup", (e) => {
   if (Math.abs(dy) > Math.max(36, Math.abs(dx)))
     go(clamp(destination + Math.sign(dy)));
 });
-addEventListener("resize", update);
+addEventListener("resize", () => {
+  go(destination);
+  update();
+});
 motion.addEventListener("change", update);
 $("#home").onclick = () => {
   inspection.reset();
@@ -323,7 +355,8 @@ async function hidePanel(next) {
   await Promise.allSettled(modal.getAnimations().map((a) => a.finished));
   modal.close();
   closing = false;
-  if (next !== undefined) go(next);
+  if (typeof next === "function") next();
+  else if (next !== undefined) go(next);
 }
 $("#close").onclick = () => hidePanel();
 modal.oncancel = (e) => {
@@ -343,16 +376,11 @@ modal.onclick = (e) => {
 };
 $("#menu").onclick = () => {
   $("#title").textContent = "Коллекция";
-  $("#content").replaceChildren();
-  models.forEach(([name, material, size], i) => {
-    const row = document.createElement("button");
-    row.innerHTML = `<img src="thumbnails/${i}.png" alt="" width="32" height="44"><span>${name}${likes.includes(i) ? " ♥" : ""}</span><small>${material} · ${size} мм</small>`;
-    row.onclick = () => hidePanel(i);
-    $("#content").append(row);
-  });
+  lab.gallery();
   showPanel($("#menu"));
 };
 $("#details").onclick = () => {
+  modal.classList.remove("wide");
   const [name, material, size, depth, text, strap] = models[shown];
   $("#title").textContent = name;
   $("#content").innerHTML = `<p>${text}</p><dl>${[
@@ -364,10 +392,17 @@ $("#details").onclick = () => {
   ]
     .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`)
     .join("")}</dl><small>Концептуальная модель Velora</small>`;
+  lab.details();
   showPanel($("#details"));
 };
 addEventListener("keydown", (e) => {
   if (modal.open) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === "Escape") $("#reset").click();
+  if (e.code === "KeyF" && !e.repeat) {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  }
   if (
     [
       "ArrowDown",

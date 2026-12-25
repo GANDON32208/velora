@@ -212,6 +212,14 @@ function build(id, depth) {
       );
     };
   let moving = null;
+  const layers = {};
+  function flush(name) {
+    const group = (layers[name] ||= new T.Group());
+    for (const [mat, list] of batches)
+      group.add(new T.Mesh(mergeGeometries(list), mat));
+    batches.clear();
+    root.add(group);
+  }
   function part(geo, mat, x, y, z, a = 0, rx = 0) {
     if (geo.index) geo = geo.toNonIndexed();
     geo.rotateZ(a);
@@ -294,7 +302,9 @@ function build(id, depth) {
     for (const x of [-0.86, 0.86])
       box(0.58, 1.12, 0.38, 0.075, polish, x, s * 1.94, 0.015, 0, -s * 0.16);
   }
+  flush("strap");
   disc(2.12, 0.54, -0.13, steel);
+  flush("case");
   disc(2.075, 0.07, -0.415, polish);
   disc(1.83, 0.14, -0.51, dark);
   disc(1.74, 0.16, -0.54, steel);
@@ -303,6 +313,7 @@ function build(id, depth) {
   ring(1.14, -0.65, 0.026, edge);
   for (let s of [-1, 1])
     box(0.12, 1.22, 0.06, 0.02, polish, s * 0.255, 0, -0.665, -s * 0.43);
+  flush("back");
   const sides = [8, 12, 96, 10, 96, 8][id];
   function bezel(radius, z, depth, bevel, mat) {
     const shape = new T.Shape();
@@ -345,6 +356,7 @@ function build(id, depth) {
       disc(0.084, 0.015, 0.452, edge, x, y, 6, a);
       box(0.134, 0.018, 0.009, 0.003, black, x, y, 0.462, a);
     }
+  flush("case");
   for (let i = 0; i < 13; i++)
     part(
       new T.CylinderGeometry(
@@ -356,10 +368,26 @@ function build(id, depth) {
       i % 2 ? polish : steel,
       2.08 + i * 0.028,
       0,
-      -0.036,
+      0,
     );
-  const face = dial(id, depth);
-  disc(1.635, 0.026, 0.274, new T.MeshBasicMaterial({ map: face }));
+  for (let j = 0; j < 28; j++) {
+    const a = (tau * j) / 28;
+    box(
+      0.31,
+      0.022,
+      0.022,
+      0.004,
+      j % 2 ? steel : dark,
+      2.25,
+      0.245 * Math.cos(a),
+      0.245 * Math.sin(a),
+    );
+  }
+  flush("crown");
+  layers.crown.position.z = -0.036;
+  const face = dial(id, depth),
+    dialMat = new T.MeshBasicMaterial({ map: face });
+  disc(1.635, 0.026, 0.274, dialMat);
   for (let i = 0; i < 12; i++) {
     const a = (i * tau) / 12;
     for (const offset of i === 0 ? [-0.077, 0.077] : [0]) {
@@ -381,10 +409,11 @@ function build(id, depth) {
         0.317,
         -a,
       );
-      if (id !== 4)
-        box(0.062, h - 0.052, 0.012, 0.004, lume, ...point(r), 0.35, -a);
+      if (id === 4) box(0.043, 0.065, 0.01, 0.002, lume, ...point(r), 0.35, -a);
+      else box(0.062, h - 0.052, 0.012, 0.004, lume, ...point(r), 0.35, -a);
     }
   }
+  flush("dial");
   function hand(a, h, w, z) {
     const x = Math.sin(a) * h * 0.45,
       y = Math.cos(a) * h * 0.45;
@@ -393,7 +422,6 @@ function build(id, depth) {
     box(w * 0.48, h * 0.72, 0.009, 0.003, lume, x, y, z + 0.04, -a);
   }
   const hands = [new T.Group(), new T.Group(), new T.Group()];
-  root.add(...hands);
   moving = hands[0];
   hand(0, 1.03, 0.139, 0.365);
   moving = hands[1];
@@ -427,8 +455,69 @@ function build(id, depth) {
   };
   disc(0.104, 0.13, 0.46, polish);
   disc(0.053, 0.03, 0.534, dark);
-  for (const [mat, list] of batches)
-    root.add(new T.Mesh(mergeGeometries(list), mat));
+  flush("hands");
+  layers.hands.add(...hands);
+  const crystal = new T.MeshBasicMaterial({
+    color: 0xbfefff,
+    transparent: true,
+    opacity: 0.12,
+    depthWrite: false,
+  });
+  disc(1.64, 0.06, 0.59, crystal);
+  ring(1.64, 0.59, 0.018, edge);
+  flush("glass");
+  const brass = metal(0xeab96b, 0.28);
+  disc(1.59, 0.13, -0.1, dark);
+  ring(1.5, 0, 0.06, polish);
+  for (const [x, y, r] of [
+    [-0.58, 0.35, 0.66],
+    [0.58, 0.48, 0.43],
+    [0.34, -0.58, 0.55],
+    [-0.68, -0.72, 0.3],
+  ]) {
+    disc(r, 0.08, 0, brass, x, y);
+    disc(r * 0.78, 0.08, 0.02, dark, x, y);
+    for (let k = 0; k < 24; k++) {
+      const a = (k * tau) / 24;
+      box(
+        0.115,
+        0.055,
+        0.07,
+        0.008,
+        brass,
+        x + r * Math.cos(a),
+        y + r * Math.sin(a),
+        0,
+        a,
+      );
+      if (k % 4 === 0)
+        box(
+          r,
+          0.06,
+          0.05,
+          0.008,
+          brass,
+          x + r * 0.5 * Math.cos(a),
+          y + r * 0.5 * Math.sin(a),
+          0.07,
+          a,
+        );
+    }
+    disc(0.11, 0.12, 0.06, polish, x, y);
+  }
+  flush("movement");
+  root.configure = (spread, night, winding) => {
+    layers.crown.rotation.x = winding;
+    layers.strap.visible = spread < 0.4;
+    layers.movement.visible = layers.glass.visible = spread > 0.01;
+    layers.back.position.z = -2.85 * spread;
+    layers.movement.position.z = -1.6 * spread;
+    layers.dial.position.z = 1.28 * spread;
+    layers.hands.position.z = 2.55 * spread;
+    layers.glass.position.z = 3.75 * spread;
+    dialMat.color.setScalar(1 - 0.96 * night);
+    lume.color.setHex(0xfffce6).lerp(new T.Color(0x73ffdc), night);
+  };
   root.position.z = 2.26;
   return root;
 }
@@ -490,30 +579,62 @@ export function viewer(canvas, collection) {
     time,
     incoming = index,
     mix = 0,
-    { yaw = 0, pitch = 0, zoom = 0 } = {},
+    {
+      yaw = 0,
+      pitch = 0,
+      zoom = 0,
+      spread = 0,
+      night = 0,
+      focusX = 0,
+      focusY = 0,
+      magnify = 0,
+      pins,
+      winding = 0,
+    } = {},
   ) {
     const px = Math.min(
       1750,
-      Math.round(canvas.clientWidth * devicePixelRatio * (zoom > 0 ? 1.93 : 1)),
+      Math.round(
+        canvas.clientWidth *
+          Math.max(1.5, devicePixelRatio) *
+          (zoom > 0 ? 1.93 : 1),
+      ),
     );
     if (px !== size) {
       size = px;
       renderer.setSize(size, size, false);
     }
-    pivot.rotation.y = angle + yaw - 0.36 * (1 - zoom);
+    pivot.rotation.y = angle + yaw - 0.36 * (1 - zoom) + spread * 1.04;
+    pivot.position.set(-focusX - 2.26 * Math.sin(1.04 * spread), -focusY, 0);
+    camera.zoom = 1 + magnify - spread * 0.47;
+    camera.updateProjectionMatrix();
+    scene.environmentIntensity = 1.32 * (1 - 0.97 * night);
+    scene.environmentRotation.y = yaw * 0.55 + pitch * 0.3;
+    key.intensity = 2.1 * (1 - 0.95 * night);
     axis.rotation.x = 0.19 * (1 - zoom) + pitch;
-    axis.rotation.z = -0.425 * (1 - zoom);
+    axis.rotation.z = -0.425 * (1 - zoom) + spread * 0.26;
     key.position.set(-5 + 2.5 * Math.sin(pivot.rotation.y), 7 + pitch * 4, 4);
     const overlap = mix > 0 && mix < 1 && incoming !== index;
     if (overlap) {
       previous.setSize(size, size);
       select(index, time);
+      models[index].configure(spread, night, winding);
       renderer.setRenderTarget(previous);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
     }
     select(mix > 0 ? incoming : index, time);
+    const active = models[mix > 0 ? incoming : index];
+    active.configure(spread, night, winding);
     renderer.render(scene, camera);
+    if (pins?.length) {
+      const rect = canvas.getBoundingClientRect();
+      for (const { button, xyz } of pins) {
+        const v = active.localToWorld(new T.Vector3(...xyz)).project(camera);
+        button.style.left = rect.left + ((v.x + 1) * rect.width) / 2 + "px";
+        button.style.top = rect.top + ((1 - v.y) * rect.height) / 2 + "px";
+      }
+    }
     if (overlap) {
       blend.blendAlpha = 1 - mix;
       renderer.autoClear = false;
@@ -521,6 +642,10 @@ export function viewer(canvas, collection) {
       renderer.autoClear = true;
     }
   }
+  render.portrait = (index) => {
+    render(index, 0, new Date(), index, 0, { zoom: 1 });
+    return canvas.toDataURL();
+  };
   render.prepare = (index) => {
     if (models[index]) return;
     select(index, new Date());
