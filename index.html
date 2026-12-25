@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>Velora — Коллекция часов</title>
+  <link rel="stylesheet" href="style.css" />
+  <body>
+    <main>
+      <div id="stage">
+        <div id="shadow"></div>
+        <canvas aria-label="Трёхмерная модель часов"></canvas>
+      </div>
+      <header>
+        <button id="home">
+          <svg viewBox="0 0 44 36">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M0 2h7l15 26 15-26h7L22 36zM12 2h6l4 8 4-8h6L22 20z"
+            /></svg
+          >VELORA
+        </button>
+        <button id="menu">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg
+          >Коллекция
+        </button>
+        <button id="like" aria-label="Добавить в избранное">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 21 3 12C-3 5 6 -1 12 6 18 -1 27 5 21 12Z" />
+          </svg>
+        </button>
+      </header>
+      <article aria-live="polite">
+        <div id="ref"></div>
+        <h1>Rosso</h1>
+        <p id="spec"></p>
+        <button id="details">
+          О модели <svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" /></svg>
+        </button>
+      </article>
+      <footer>
+        <nav>
+          <button class="circle" id="prev" aria-label="Предыдущая модель">
+            <svg viewBox="0 0 24 24">
+              <path d="M21 12H3l7-7M3 12l7 7" />
+            </svg></button
+          ><button class="circle" id="next" aria-label="Следующая модель">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 12h18l-7-7m7 7-7 7" />
+            </svg></button
+          ><span id="num"></span><i><b></b></i><span id="total"></span>
+        </nav>
+        <button id="scroll">
+          <svg viewBox="0 0 20 30">
+            <rect x="1" y="1" width="18" height="28" rx="9" />
+            <path d="M10 7v6" /></svg
+          ><span>Листайте вниз</span>
+        </button>
+        <div class="tools">
+          <button
+            id="zoom"
+            class="circle"
+            aria-pressed="false"
+            aria-label="Увеличить часы"
+            title="Увеличить часы"
+          >
+            <svg viewBox="0 0 24 24">
+              <circle cx="10" cy="10" r="6.75" />
+              <path d="m15 15 6 6M6.5 10h7" />
+              <path class="plus" d="M10 6.5v7" />
+            </svg>
+          </button>
+          <button id="turn" aria-label="Повернуть часы на 360 градусов">
+            <svg viewBox="0 0 40 28">
+              <path d="M12 21C-9 17 2 6 20 6S49 17 26 21m5-6-6 6 7 4" /></svg
+            >360°
+          </button>
+        </div>
+      </footer>
+    </main>
+    <dialog aria-labelledby="title">
+      <button class="circle" id="close" aria-label="Закрыть">×</button>
+      <h2 id="title"></h2>
+      <div id="content"></div>
+    </dialog>
+    <script src="site.js"></script>
+  </body>
+</html>
