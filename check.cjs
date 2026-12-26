@@ -16,7 +16,8 @@ const { chromium } = require("playwright"),
       };
     });
     await p.goto(require("url").pathToFileURL("index.html").href);
-    const names = ["Rosso", "Oceano", "Ambra", "Selva", "Luna", "Nero"];
+    const names = ["Rosso", "Oceano", "Ambra", "Selva", "Luna", "Nero",
+      "Aurora", "Cenere", "Corallo", "Ombra"];
     for (const [i, name] of names.entries()) {
       if (i) await p.mouse.wheel(0, 100);
       await p.waitForFunction(
@@ -65,15 +66,27 @@ const { chromium } = require("playwright"),
       document.body.append(c);
       window.draw = studio.viewer(
         c,
-        [100, 200, 50, 100, 50, 200].map((d) => [null, null, null, d]),
+        [100, 200, 50, 100, 50, 200, 100, 200, 50, 100].map((d) => [null, null, null, d]),
       );
     });
     for (const i of names.keys()) {
+      if (i < Number(process.argv[2] || 0)) continue;
       const data = await p.evaluate((i) => {
         draw(i, 0, null);
         return document.querySelector("canvas").toDataURL().split(",")[1];
       }, i);
       fs.writeFileSync(`${i}.png`, Buffer.from(data, "base64"));
+      const thumb = await p.evaluate((i) => {
+        draw(i, 0, new Date(2026, 0, 12, 10, 10, 35));
+        const t = document.createElement("canvas");
+        t.width = 96;
+        t.height = 132;
+        const ctx = t.getContext("2d");
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(document.querySelector("canvas"), -18, 0, 132, 132);
+        return t.toDataURL().split(",")[1];
+      }, i);
+      fs.writeFileSync(`thumbnails/${i}.png`, Buffer.from(thumb, "base64"));
     }
   } finally {
     await b.close();

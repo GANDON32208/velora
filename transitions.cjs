@@ -58,6 +58,7 @@ const assert = require("node:assert/strict");
       "Selva",
       "Luna",
       "Nero",
+      "Aurora", "Cenere", "Corallo", "Ombra",
       "Rosso",
     ];
     for (let i = 1; i < names.length; i++)

@@ -251,7 +251,8 @@ export function studio({
       <p><small id="hint">Приблизительная посадка. Форма запястья у каждого своя.</small></p><button id="camera">Примерить с камерой</button>`;
     $("#band").style.setProperty(
       "--metal",
-      ["#afaead", "#808a93", "#262424", "#c69750", "#c4c5cb", "#212123"][i],
+      ["#afaead", "#808a93", "#262424", "#c69750", "#c4c5cb", "#212123",
+        "#b8b6c2", "#87929d", "#661e29", "#103c33"][i],
     );
     modal.scrollTop = 0;
     const range = $("#measure"),

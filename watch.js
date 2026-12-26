@@ -73,6 +73,10 @@ function dial(id, depth) {
         ["03211b", "148164", "0d5136", "031c18", "0c7354", "063a2c"],
         ["929aaa", "ffffff", "dbdfe5", "a0abba", "ffffff", "c8d1dc"],
         ["060608", "47474c", "19191e", "030304", "353537", "151517"],
+        ["3b214f", "8d6bb8", "4d2b70", "1b1028", "a185c9", "5d3b83"],
+        ["141b25", "626974", "39434e", "10151c", "68717a", "313b48"],
+        ["63251f", "e88778", "9a4038", "35131a", "f49a8b", "7c2b2c"],
+        ["092c25", "37816d", "1f5f50", "061b18", "479981", "205548"],
       ][id];
     [...colors, colors[0]].forEach((v, i) => g.addColorStop(i / 6, "#" + v));
     c.fillStyle = g;
@@ -100,6 +104,27 @@ function dial(id, depth) {
         c.arc(0, 0, 440 + i * 4, 0, tau);
         c.stroke();
       }
+    if (id === 6 || id === 7) {
+      for (let i = 0; i < 120; i++) {
+        c.fillStyle = i % 2 ? "#fff4" : "#0005";
+        c.fillRect(-2, -690, 4, i % 5 ? 170 : 230);
+        c.rotate(tau / 120);
+      }
+    }
+    if (id === 8 || id === 9) {
+      c.lineWidth = 4;
+      for (let y = -790; y < 790; y += 36) {
+        c.beginPath();
+        for (let x = -768; x <= 768; x += 8)
+          c.lineTo(x, y + 16 * Math.sin(x / 52));
+        c.strokeStyle = "#0004";
+        c.stroke();
+        c.translate(0, 5);
+        c.strokeStyle = "#fff2";
+        c.stroke();
+        c.translate(0, -5);
+      }
+    }
     const shade = c.createRadialGradient(0, 0, 610, 0, 0, 768);
     shade.addColorStop(0, "#0000");
     shade.addColorStop(1, "#000c");
@@ -164,6 +189,7 @@ const secondColor = [
   "#ffda78",
   "#154ca1",
   "#ff3821",
+  "#edcaff", "#ffcc26", "#ffd591", "#8ce1c5",
 ];
 function angles(time) {
   const seconds = time.getSeconds(),
@@ -179,7 +205,10 @@ function build(id, depth) {
     batches = new Map();
   const metal = (color, roughness = 0.21, metalness = 0.96) =>
     new T.MeshStandardMaterial({ color, metalness, roughness });
-  const base = [0xe2e1df, 0x7e8993, 0xffbe82, 0xf4c16b, 0xf3f5ff, 0x414044][id],
+  const base = [
+    0xe2e1df, 0x7e8993, 0xffbe82, 0xf4c16b, 0xf3f5ff, 0x414044,
+    0xe3e0ed, 0x87929d, 0xffb19a, 0x34534c,
+  ][id],
     steel = metal(base),
     polish = metal(base, 0.085),
     edge = metal(0xf3f1e9, 0.115),
@@ -261,14 +290,16 @@ function build(id, depth) {
     geo.rotateX(tilt);
     part(geo, m, x, y, z);
   }
+  const strap = id === 8 ? metal(0x661e29, 0.64, 0.04)
+    : id === 9 ? metal(0x103c33, 0.64, 0.04) : black;
   for (let j = 0; j < count; j++) {
     const a = start + step * (j + 0.5),
       w = 1.68 + 0.57 * Math.exp(-Math.min(j, count - j - 1) * 0.26),
       h = step * Math.hypot(3.98 * Math.cos(a), 2.52 * Math.sin(a));
     link(w * 0.96, h + 0.02, 0.22, 0.04, dark, 0, a, -0.09);
-    if (id === 2 || id === 5) {
-      link(w, h + 0.022, 0.32, 0.046, black, 0, a, 0);
-      if (id === 5)
+    if (id === 2 || id === 5 || id === 8 || id === 9) {
+      link(w, h + 0.022, 0.32, 0.046, strap, 0, a, 0);
+      if (id === 5 || id === 9)
         for (const s of [-1, 1])
           link(w * 0.82, 0.052, 0.048, 0.016, dark, 0, a + s * 0.022, 0.16);
       continue;
@@ -291,7 +322,7 @@ function build(id, depth) {
       h - 0.013,
       0.373,
       0.044,
-      id === 1 ? dark : steel,
+      id === 1 || id === 6 ? dark : steel,
       0,
       a,
       0.012,
@@ -314,7 +345,7 @@ function build(id, depth) {
   for (let s of [-1, 1])
     box(0.12, 1.22, 0.06, 0.02, polish, s * 0.255, 0, -0.665, -s * 0.43);
   flush("back");
-  const sides = [8, 12, 96, 10, 96, 8][id];
+  const sides = [8, 12, 96, 10, 96, 8, 12, 8, 96, 10][id];
   function bezel(radius, z, depth, bevel, mat) {
     const shape = new T.Shape();
     for (let i = 0; i < sides; i++) {
@@ -392,7 +423,7 @@ function build(id, depth) {
     const a = (i * tau) / 12;
     for (const offset of i === 0 ? [-0.077, 0.077] : [0]) {
       const point = (r) => [r * Math.sin(a) + offset, r * Math.cos(a)];
-      if (id === 1) {
+      if (id === 1 || id === 7 || id === 9) {
         disc(0.092, 0.045, 0.314, edge, ...point(1.345));
         disc(0.067, 0.047, 0.32, lume, ...point(1.345));
         continue;
