@@ -1,7 +1,7 @@
 const { chromium } = require("playwright");
 const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
-const url = pathToFileURL("index.html").href;
+const url = pathToFileURL("index.html").href + "#rosso";
 (async () => {
   const browser = await chromium.launch({
     channel: "chrome",

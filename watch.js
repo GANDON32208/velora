@@ -1,3 +1,4 @@
+import { photo } from "./assets.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -334,6 +335,13 @@ function build(id, depth) {
       box(0.58, 1.12, 0.38, 0.075, polish, x, s * 1.94, 0.015, 0, -s * 0.16);
   }
   flush("strap");
+  // Fade just the bracelet during the travelling exploded view. The case
+  // shares the same metals, so it needs its own opaque material instances.
+  const band = layers.strap.children.map((mesh) => {
+    const material = mesh.material.clone();
+    material.onBeforeCompile = mesh.material.onBeforeCompile;
+    return { mesh, original: mesh.material, material };
+  });
   disc(2.12, 0.54, -0.13, steel);
   flush("case");
   disc(2.075, 0.07, -0.415, polish);
@@ -413,6 +421,13 @@ function build(id, depth) {
       0.245 * Math.cos(a),
       0.245 * Math.sin(a),
     );
+  }
+  // Inlaid V on the end of the crown, visible during the close-up.
+  part(new T.CylinderGeometry(.182,.182,.014,64).rotateZ(Math.PI/2),polish,2.441,0,0);
+  part(new T.TorusGeometry(.177,.009,8,64).rotateY(Math.PI/2),dark,2.449,0,0);
+  for (const side of [-1,1]) {
+    box(.009,.241,.027,.004,dark,2.452,0,side*.052,0,side*.44);
+    box(.009,.1,.021,.004,dark,2.452,.065,side*.022,0,side*.44);
   }
   flush("crown");
   layers.crown.position.z = -0.036;
@@ -537,9 +552,14 @@ function build(id, depth) {
     disc(0.11, 0.12, 0.06, polish, x, y);
   }
   flush("movement");
-  root.configure = (spread, night, winding) => {
+  root.configure = (spread, night, winding, ride) => {
     layers.crown.rotation.x = winding;
     layers.strap.visible = spread < 0.4;
+    for (const { mesh, original, material } of band) {
+      material.transparent = true;
+      material.opacity = 1 - Math.min(1, spread / 0.4);
+      mesh.material = ride && spread > 0 ? material : original;
+    }
     layers.movement.visible = layers.glass.visible = spread > 0.01;
     layers.back.position.z = -2.85 * spread;
     layers.movement.position.z = -1.6 * spread;
@@ -553,8 +573,11 @@ function build(id, depth) {
   return root;
 }
 export function viewer(canvas, collection) {
+  const context = canvas.getContext('webgl2', {antialias:true,alpha:true});
+  if (!context) throw new Error('WebGL 2 unavailable, using image previews');
   const renderer = new T.WebGLRenderer({
       canvas,
+      context,
       antialias: true,
       alpha: true,
     }),
@@ -573,7 +596,7 @@ export function viewer(canvas, collection) {
   axis.rotation.z = -0.425;
   axis.rotation.x = 0.19;
   const models = [];
-  let size = 0;
+  let size = 0, height = 0;
   // Keep the outgoing watch in one GPU texture while both models turn in sync.
   const previous = new T.WebGLRenderTarget(1, 1, { samples: 2 });
   const overlay = new T.Scene();
@@ -621,9 +644,11 @@ export function viewer(canvas, collection) {
       magnify = 0,
       pins,
       winding = 0,
+      ride,
     } = {},
   ) {
-    const px = Math.min(
+    const ratio = Math.min(2, Math.max(1.3, devicePixelRatio), 2350 / Math.max(innerWidth, innerHeight));
+    const px = ride ? Math.round(ride.w * ratio) : Math.min(
       1750,
       Math.round(
         canvas.clientWidth *
@@ -631,19 +656,38 @@ export function viewer(canvas, collection) {
           (zoom > 0 ? 1.93 : 1),
       ),
     );
-    if (px !== size) {
+    const py = ride ? Math.round(ride.h * ratio) : px;
+    if (px !== size || py !== height) {
       size = px;
-      renderer.setSize(size, size, false);
+      height = py;
+      renderer.setSize(size, height, false);
     }
+    camera.left = camera.bottom = -5;
+    camera.right = camera.top = 5;
+    camera.position.set(0, 0, 20);
     pivot.rotation.y = angle + yaw - 0.36 * (1 - zoom) + spread * 1.04;
     pivot.position.set(-focusX - 2.26 * Math.sin(1.04 * spread), -focusY, 0);
     camera.zoom = 1 + magnify - spread * 0.47;
-    camera.updateProjectionMatrix();
     scene.environmentIntensity = 1.32 * (1 - 0.97 * night);
     scene.environmentRotation.y = yaw * 0.55 + pitch * 0.3;
     key.intensity = 2.1 * (1 - 0.95 * night);
     axis.rotation.x = 0.19 * (1 - zoom) + pitch;
     axis.rotation.z = -0.425 * (1 - zoom) + spread * 0.26;
+    if (ride) {
+      // Place the chosen point of the rotating model at a screen-space anchor.
+      const { w, h, x, y, unit, roll, focus } = ride;
+      axis.rotation.set(pitch, 0, roll);
+      pivot.rotation.y = yaw;
+      pivot.position.set(0, 0, 0);
+      const origin = pivot.localToWorld(new T.Vector3(focus, 0, 2.26));
+      camera.zoom = 1;
+      camera.right = w / (2 * unit);
+      camera.left = -camera.right;
+      camera.top = h / (2 * unit);
+      camera.bottom = -camera.top;
+      camera.position.set(origin.x + (w / 2 - x) / unit, origin.y + (y - h / 2) / unit, 20);
+    }
+    camera.updateProjectionMatrix();
     key.position.set(-5 + 2.5 * Math.sin(pivot.rotation.y), 7 + pitch * 4, 4);
     const overlap = mix > 0 && mix < 1 && incoming !== index;
     if (overlap) {
@@ -656,8 +700,14 @@ export function viewer(canvas, collection) {
     }
     select(mix > 0 ? incoming : index, time);
     const active = models[mix > 0 ? incoming : index];
-    active.configure(spread, night, winding);
+    active.configure(spread, night, winding, ride);
     renderer.render(scene, camera);
+    if (ride) {
+      return (x, y, z) => {
+        const v = active.localToWorld(new T.Vector3(x, y, z)).project(camera);
+        return [(v.x + 1) * ride.w / 2, (1 - v.y) * ride.h / 2];
+      };
+    }
     if (pins?.length) {
       const rect = canvas.getBoundingClientRect();
       for (const { button, xyz } of pins) {
@@ -698,7 +748,7 @@ export function fallback(stage, collection) {
     .multiply(new T.Matrix4().makeRotationY(-0.36)).elements;
   const images = collection.map((_, i) => {
     const pic = new Image();
-    pic.src = `${i}.png`;
+    pic.src = photo(i);
     return pic;
   });
   let current;
@@ -759,9 +809,22 @@ export function fallback(stage, collection) {
     time,
     incoming = index,
     mix = 0,
-    { yaw = 0, pitch = 0, zoom = 0 } = {},
+    { yaw = 0, pitch = 0, zoom = 0, ride } = {},
   ) => {
     paint(mix >= 0.5 ? incoming : index, time);
+    if (ride) {
+      const { unit, x, y, focus } = ride;
+      const project = (u, v, z) => [
+        x + unit * (pose[0] * (u - focus) + pose[4] * v + pose[8] * z),
+        y - unit * (pose[1] * (u - focus) + pose[5] * v + pose[9] * z),
+      ];
+      const [cx, cy] = project(0, 0, -2.26);
+      layer.style.width = layer.style.height = `${10 * unit}px`;
+      layer.style.transform = `translate(${cx - 5 * unit}px,${cy - 5 * unit}px)`;
+      layer.style.opacity = 1;
+      return project;
+    }
+    layer.style.width = layer.style.height = '';
     layer.style.opacity = 1 - Math.sin(mix * Math.PI);
     layer.style.transform = `perspective(1600px) translateX(${zoom * 7}%) rotateZ(${zoom * 0.425}rad) rotateX(${pitch}rad) rotateY(${angle + yaw}rad)`;
   };

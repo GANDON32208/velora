@@ -27,7 +27,7 @@ const assert = require("node:assert/strict");
         return clear.apply(this, args);
       };
     });
-    await p.goto(require("node:url").pathToFileURL("index.html").href);
+    await p.goto(require("node:url").pathToFileURL("index.html").href + "#rosso");
     async function test(action, expected) {
       await p.evaluate(() => (window.framesSeen = []));
       await action();

@@ -1,3 +1,4 @@
+import { photo } from "./assets.js";
 const $ = (s) => document.querySelector(s);
 const pressed = (el, on) => el.setAttribute("aria-pressed", String(on));
 const parts = [
@@ -199,7 +200,7 @@ export function studio({
         list.innerHTML = pair
           .map((index, j) => {
             const [name, material, size, depth, , strap] = models[index];
-            return `<section><select aria-label="Модель ${j + 1}">${models.map(([n], i) => `<option value="${i}" ${i === index ? "selected" : ""} ${i === pair[1 - j] ? "disabled" : ""}>${n}</option>`).join("")}</select><button aria-label="Открыть ${name}"><img alt="" src="${index}.png"></button>${[
+            return `<section><select aria-label="Модель ${j + 1}">${models.map(([n], i) => `<option value="${i}" ${i === index ? "selected" : ""} ${i === pair[1 - j] ? "disabled" : ""}>${n}</option>`).join("")}</select><button aria-label="Открыть ${name}"><img alt="" src="${photo(index)}"></button>${[
               ["Диаметр", size + " мм"],
               ["Корпус", material],
               ["Браслет", strap],
@@ -226,7 +227,7 @@ export function studio({
       if (tab && !likes().includes(i)) return;
       const b = document.createElement("button");
       b.style.setProperty("--tone", colors[0]);
-      b.innerHTML = `<img src="${i}.png" alt=""><span>${name}${likes().includes(i) ? " ♥" : ""}</span><small>${material} · ${size} мм</small>`;
+      b.innerHTML = `<img src="${photo(i)}" alt=""><span>${name}${likes().includes(i) ? " ♥" : ""}</span><small>${material} · ${size} мм</small>`;
       b.onclick = () => hidePanel(i);
       list.append(b);
     });
@@ -260,7 +261,7 @@ export function studio({
       video = $("video"),
       toggle = $("#camera");
     range.oninput = () => {
-      $("output").value = range.value / 10 + " см";
+      $("#content output").value = range.value / 10 + " см";
       $("#arm").style.width = (range.value / 230) * 100 + "%";
       $("#band").style.width =
         (100 * size) / (range.value * 0.36 * 0.868) + "%";

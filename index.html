@@ -6,10 +6,13 @@
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   />
   <title>Velora — Коллекция часов</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="studio.css" />
+  <link rel="stylesheet" href="ride.css" />
   <body>
     <main>
+      <div id="silk" aria-hidden="true"></div>
       <div id="stage">
         <div id="shadow"></div>
         <canvas aria-label="Трёхмерная модель часов"></canvas>
@@ -23,6 +26,15 @@
               d="M0 2h7l15 26 15-26h7L22 36zM12 2h6l4 8 4-8h6L22 20z"
             /></svg
           >VELORA
+        </button>
+        <nav id="chapters" aria-label="Главы обзора">
+          <button data-stop="0">Обзор</button>
+          <button data-stop="1">Детали</button>
+          <button data-stop="3">Механизм</button>
+          <button data-stop="4">Ночной режим</button>
+        </nav>
+        <button id="startRide" title="Обзор с прокруткой">
+          <svg viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z" /></svg>Обзор
         </button>
         <button
           id="night"
@@ -102,7 +114,40 @@
           </button>
         </div>
       </footer>
+      <section id="ride" aria-label="Обзор часов">
+        <svg id="trace" aria-hidden="true"><path pathLength="1" /></svg>
+        <div id="annotations" aria-hidden="true"></div>
+        <div id="story"></div>
+        <div id="rail" aria-hidden="true"><span></span></div>
+        <div id="transport">
+          <div id="count">
+            <div id="digits"></div>
+            <div id="markers"></div>
+            06
+          </div>
+          <button id="hintRide">
+            <svg viewBox="0 0 22 32">
+              <rect x="2" y="1" width="18" height="30" rx="9" />
+              <path d="M11 8v6" />
+            </svg>
+            <span>Листайте вниз</span>
+          </button>
+          <div id="daylight" aria-hidden="true">
+            <span>16:00</span><span>18:00</span><span>20:00</span
+            ><span>22:00</span> <b></b><output></output>
+          </div>
+          <div id="chapterArrows">
+            <button class="circle" id="backRide" aria-label="Предыдущая глава">
+              <svg viewBox="0 0 24 24"><path d="M12 21V3m-7 7 7-7 7 7" /></svg>
+            </button>
+            <button class="circle" id="nextRide" aria-label="Следующая глава">
+              <svg viewBox="0 0 24 24"><path d="M12 3v18m-7-7 7 7 7-7" /></svg>
+            </button>
+          </div>
+        </div>
+      </section>
     </main>
+    <div id="scroller" aria-hidden="true"></div>
     <dialog aria-labelledby="title">
       <button class="circle" id="close" aria-label="Закрыть">×</button>
       <h2 id="title"></h2>

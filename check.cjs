@@ -15,7 +15,7 @@ const { chromium } = require("playwright"),
         return get.call(this, type, { ...opts, preserveDrawingBuffer: true });
       };
     });
-    await p.goto(require("url").pathToFileURL("index.html").href);
+    await p.goto(require("url").pathToFileURL("index.html").href + "#rosso");
     const names = ["Rosso", "Oceano", "Ambra", "Selva", "Luna", "Nero",
       "Aurora", "Cenere", "Corallo", "Ombra"];
     for (const [i, name] of names.entries()) {

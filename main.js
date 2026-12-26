@@ -1,5 +1,6 @@
 import { viewer, fallback } from "./watch.js";
 import { studio } from "./studio.js";
+import { createRide } from "./ride.js";
 import { inspect, rotation, reveal } from "./interaction.js";
 const $ = (s) => document.querySelector(s),
   canvas = $("canvas"),
@@ -124,10 +125,23 @@ const lab = studio({
   current: () => shown,
   likes: () => likes,
 });
+const ride = createRide({render, models, motion, update, openModel: go});
+function startRide(i) {
+  transition = spinStart = null;
+  inspection.reset();
+  if ($("#night").getAttribute("aria-pressed") === 'true') $("#night").click();
+  if (shown !== i) display(i);
+  destination = i;
+  history.replaceState(null, '', '#tour-' + models[i][0].toLowerCase());
+  ride.enter(i);
+}
+$("#startRide").onclick = () => startRide(shown);
 function readLink() {
+  const hash = location.hash.slice(1).toLowerCase();
   const index = models.findIndex(
-    (m) => m[0].toLowerCase() === location.hash.slice(1).toLowerCase(),
+    (m) => m[0].toLowerCase() === hash.replace(/^tour-/, ''),
   );
+  if (!hash || hash.startsWith('tour-')) return startRide(Math.max(0,index));
   if (index >= 0) go(index);
 }
 readLink();
@@ -145,7 +159,7 @@ function display(i) {
   lab.display(i);
   favorite();
   const [name, material, size] = models[i];
-  const title = $("h1");
+  const title = $("article h1");
   title.setAttribute("aria-label", name);
   title.replaceChildren(
     ...Array.from(name, (letter) => {
@@ -166,6 +180,7 @@ function display(i) {
 }
 function draw(t) {
   frame = 0;
+  if (ride.active) return ride.draw();
   const inspecting = inspection.step(t);
   if (shown < 0 || motion.matches) {
     if (shown !== destination) display(destination);
@@ -260,6 +275,13 @@ function select(i) {
   update();
 }
 function go(i) {
+  if (ride.active) {
+    ride.exit();
+    destination = wrap(i);
+    display(destination);
+    prepareCollection();
+    update();
+  }
   select(i);
   scrollTo({ top: destination * innerHeight, behavior: "instant" });
 }
@@ -269,7 +291,7 @@ let wheelTime = -1000,
 addEventListener(
   "wheel",
   (e) => {
-    if (e.ctrlKey || modal.open || Math.abs(e.deltaY) <= Math.abs(e.deltaX))
+    if (ride.active || e.ctrlKey || modal.open || Math.abs(e.deltaY) <= Math.abs(e.deltaX))
       return;
     e.preventDefault();
     const now = performance.now(),
@@ -287,11 +309,11 @@ addEventListener(
   },
   { passive: false },
 );
-addEventListener("scroll", () => select(current()), { passive: true });
+addEventListener("scroll", () => ride.active ? update() : select(current()), { passive: true });
 // A fast flick should advance one model, regardless of native scroll momentum.
 let swipe = null;
 $("main").addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse") return;
+  if (ride.active || e.pointerType === "mouse") return;
   swipe = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
 });
 addEventListener("pointercancel", () => {
@@ -306,11 +328,13 @@ addEventListener("pointerup", (e) => {
     go(clamp(destination + Math.sign(dy)));
 });
 addEventListener("resize", () => {
+  if (ride.active) return ride.resize();
   go(destination);
   update();
 });
 motion.addEventListener("change", update);
 $("#home").onclick = () => {
+  if (ride.active) return ride.seek(0);
   inspection.reset();
   go(0);
 };
@@ -418,11 +442,12 @@ $("#details").onclick = () => {
 addEventListener("keydown", (e) => {
   if (modal.open) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.key === "Escape") $("#reset").click();
+  if (!ride.active && e.key === "Escape") $("#reset").click();
   if (e.code === "KeyF" && !e.repeat) {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.().catch(() => {});
   }
+  if (ride.active) return ride.key(e);
   if (
     [
       "ArrowDown",
@@ -441,8 +466,11 @@ addEventListener("keydown", (e) => {
   }
 });
 draw(performance.now());
-// Prepare geometry, textures and shaders only while the showcase is idle.
-if (render.prepare) {
+// The overview only needs one model. Warm the full set once the catalog opens.
+let prepared = false;
+function prepareCollection() {
+  if (!render.prepare || prepared) return;
+  prepared = true;
   const queue = Array.from({ length: count - 1 }, (_, i) =>
     wrap(destination + (i % 2 ? -1 : 1) * Math.ceil((i + 1) / 2)),
   );
@@ -460,10 +488,13 @@ if (render.prepare) {
   }
   idle(prepareNext);
 }
+if (!ride.active) prepareCollection();
 // Redraw just the clock between interactions, aligned to local seconds.
 function tick() {
-  if (!document.hidden && !frame)
-    render(shown, 0, new Date(), shown, 0, inspection.state);
+  if (!document.hidden && !frame) {
+    if (ride.active) update();
+    else render(shown, 0, new Date(), shown, 0, inspection.state);
+  }
   setTimeout(tick, 1000 - (Date.now() % 1000));
 }
 setTimeout(tick, 1000 - (Date.now() % 1000));
