@@ -1,7 +1,7 @@
 {
   "scripts": {
     "build": "node build.cjs",
-    "test": "node transitions.cjs && node gestures.cjs && node studio.cjs && node ride.cjs",
+    "test": "node transitions.cjs && node gestures.cjs && node studio.cjs && node ride.cjs && node atelier.cjs",
     "start": "node preview.cjs"
   },
   "dependencies": {

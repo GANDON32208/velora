@@ -1,6 +1,7 @@
 import { viewer, fallback } from "./watch.js";
 import { studio } from "./studio.js";
 import { createRide } from "./ride.js";
+import {atelier} from './atelier.js';
 import { inspect, rotation, reveal } from "./interaction.js";
 const $ = (s) => document.querySelector(s),
   canvas = $("canvas"),
@@ -144,6 +145,7 @@ function readLink() {
   if (!hash || hash.startsWith('tour-')) return startRide(Math.max(0,index));
   if (index >= 0) go(index);
 }
+const workshop=atelier({models,render,update,current:()=>shown,go,motion});
 readLink();
 addEventListener("hashchange", readLink);
 function favorite() {
@@ -180,6 +182,7 @@ function display(i) {
 }
 function draw(t) {
   frame = 0;
+  if(workshop.active)return workshop.draw(t);
   if (ride.active) return ride.draw();
   const inspecting = inspection.step(t);
   if (shown < 0 || motion.matches) {
@@ -291,7 +294,7 @@ let wheelTime = -1000,
 addEventListener(
   "wheel",
   (e) => {
-    if (ride.active || e.ctrlKey || modal.open || Math.abs(e.deltaY) <= Math.abs(e.deltaX))
+    if (workshop.active || ride.active || e.ctrlKey || modal.open || Math.abs(e.deltaY) <= Math.abs(e.deltaX))
       return;
     e.preventDefault();
     const now = performance.now(),
@@ -328,6 +331,7 @@ addEventListener("pointerup", (e) => {
     go(clamp(destination + Math.sign(dy)));
 });
 addEventListener("resize", () => {
+  if(workshop.active)return update();
   if (ride.active) return ride.resize();
   go(destination);
   update();
@@ -440,7 +444,7 @@ $("#details").onclick = () => {
   showPanel($("#details"));
 };
 addEventListener("keydown", (e) => {
-  if (modal.open) return;
+  if (modal.open || workshop.active) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (!ride.active && e.key === "Escape") $("#reset").click();
   if (e.code === "KeyF" && !e.repeat) {
@@ -477,7 +481,7 @@ function prepareCollection() {
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 100));
   function prepareNext() {
     if (
-      !transition &&
+      !workshop.active && !transition &&
       !frame &&
       spinStart === null &&
       !modal.open &&
@@ -492,7 +496,7 @@ if (!ride.active) prepareCollection();
 // Redraw just the clock between interactions, aligned to local seconds.
 function tick() {
   if (!document.hidden && !frame) {
-    if (ride.active) update();
+    if (workshop.active || ride.active) update();
     else render(shown, 0, new Date(), shown, 0, inspection.state);
   }
   setTimeout(tick, 1000 - (Date.now() % 1000));

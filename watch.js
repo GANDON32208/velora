@@ -201,7 +201,7 @@ function angles(time) {
     (seconds * tau) / 60,
   ];
 }
-function build(id, depth) {
+function build(id, depth, design = {}) {
   const root = new T.Group(),
     batches = new Map();
   const metal = (color, roughness = 0.21, metalness = 0.96) =>
@@ -210,8 +210,8 @@ function build(id, depth) {
     0xe2e1df, 0x7e8993, 0xffbe82, 0xf4c16b, 0xf3f5ff, 0x414044,
     0xe3e0ed, 0x87929d, 0xffb19a, 0x34534c,
   ][id],
-    steel = metal(base),
-    polish = metal(base, 0.085),
+    steel = metal(design.metal || base),
+    polish = metal(design.metal || base, 0.085),
     edge = metal(0xf3f1e9, 0.115),
     dark = metal(0x252528, 0.36),
     black = metal(0x090a0c, 0.42, 0.32),
@@ -298,7 +298,7 @@ function build(id, depth) {
       w = 1.68 + 0.57 * Math.exp(-Math.min(j, count - j - 1) * 0.26),
       h = step * Math.hypot(3.98 * Math.cos(a), 2.52 * Math.sin(a));
     link(w * 0.96, h + 0.02, 0.22, 0.04, dark, 0, a, -0.09);
-    if (id === 2 || id === 5 || id === 8 || id === 9) {
+    if (design.band === 'rubber' || (!design.band && [2,5,8,9].includes(id))) {
       link(w, h + 0.022, 0.32, 0.046, strap, 0, a, 0);
       if (id === 5 || id === 9)
         for (const s of [-1, 1])
@@ -352,6 +352,13 @@ function build(id, depth) {
   ring(1.14, -0.65, 0.026, edge);
   for (let s of [-1, 1])
     box(0.12, 1.22, 0.06, 0.02, polish, s * 0.255, 0, -0.665, -s * 0.43);
+  if(design.text){
+    const engraving=texture(1024,256,c=>{
+      c.font='500 112px Georgia';c.textAlign='center';c.fillStyle='#f6ddaf';
+      c.fillText(design.text,512,166,970);
+    });
+    part(new T.PlaneGeometry(1.94,.485).rotateY(Math.PI),new T.MeshBasicMaterial({map:engraving,transparent:true}),0,-.83,-.71);
+  }
   flush("back");
   const sides = [8, 12, 96, 10, 96, 8, 12, 8, 96, 10][id];
   function bezel(radius, z, depth, bevel, mat) {
@@ -431,7 +438,7 @@ function build(id, depth) {
   }
   flush("crown");
   layers.crown.position.z = -0.036;
-  const face = dial(id, depth),
+  const face = dial(design.face ?? id, depth),
     dialMat = new T.MeshBasicMaterial({ map: face });
   disc(1.635, 0.026, 0.274, dialMat);
   for (let i = 0; i < 12; i++) {
@@ -460,11 +467,12 @@ function build(id, depth) {
     }
   }
   flush("dial");
+  const pointer = design.color ? metal(design.color,.16,.6) : edge;
   function hand(a, h, w, z) {
     const x = Math.sin(a) * h * 0.45,
       y = Math.cos(a) * h * 0.45;
     box(w + 0.02, h, 0.02, 0.008, black, x, y, z, -a);
-    box(w, h, 0.034, 0.012, edge, x, y, z + 0.018, -a);
+    box(w, h, 0.034, 0.012, pointer, x, y, z + 0.018, -a);
     box(w * 0.48, h * 0.72, 0.009, 0.003, lume, x, y, z + 0.04, -a);
   }
   const hands = [new T.Group(), new T.Group(), new T.Group()];
@@ -478,7 +486,7 @@ function build(id, depth) {
     1.9,
     0.016,
     0.005,
-    new T.MeshBasicMaterial({ color: secondColor[id] }),
+    new T.MeshBasicMaterial({ color: design.color || secondColor[id] }),
     0,
     0.5,
     0.49,
@@ -503,7 +511,10 @@ function build(id, depth) {
   disc(0.053, 0.03, 0.534, dark);
   flush("hands");
   layers.hands.add(...hands);
-  const crystal = new T.MeshBasicMaterial({
+  const crystal = new T.MeshPhysicalMaterial({
+    roughness: .09,
+    clearcoat: 1,
+    clearcoatRoughness: .06,
     color: 0xbfefff,
     transparent: true,
     opacity: 0.12,
@@ -515,6 +526,8 @@ function build(id, depth) {
   const brass = metal(0xeab96b, 0.28);
   disc(1.59, 0.13, -0.1, dark);
   ring(1.5, 0, 0.06, polish);
+  flush('movement');
+  const wheels=[];
   for (const [x, y, r] of [
     [-0.58, 0.35, 0.66],
     [0.58, 0.48, 0.43],
@@ -550,9 +563,30 @@ function build(id, depth) {
         );
     }
     disc(0.11, 0.12, 0.06, polish, x, y);
+    const start=layers.movement.children.length;
+    flush('movement');
+    const wheel=new T.Group();
+    wheel.position.set(x,y,0);
+    for(const mesh of layers.movement.children.slice(start)){
+      mesh.position.set(-x,-y,0);wheel.add(mesh);
+    }
+    layers.movement.add(wheel); wheels.push(wheel);
   }
-  flush("movement");
+  const spring=new T.Line(new T.BufferGeometry().setFromPoints(Array.from({length:360},(_,i)=>{
+    const r=.05+i*.0006;return new T.Vector3(r*Math.cos(i*.093),r*Math.sin(i*.093),.14);
+  })),new T.LineBasicMaterial({color:0xffedc8}));
+  wheels[3].add(spring);
+  root.work = ({phase, charge, cut, back})=>{
+    wheels.forEach((wheel,i)=>wheel.rotation.z=i===3?Math.sin(phase*12)*1.1:phase*[1,-1,1][i]);
+    spring.scale.setScalar(1-charge*.4);
+    if(back || cut) layers.strap.visible=false;
+    if(cut){
+      for(const name of ['case','dial','hands','crown','back','glass']) layers[name].visible=false;
+      layers.movement.visible=true;
+    }
+  };
   root.configure = (spread, night, winding, ride) => {
+    for(const name of ['case','dial','hands','crown','back']) layers[name].visible=true;
     layers.crown.rotation.x = winding;
     layers.strap.visible = spread < 0.4;
     for (const { mesh, original, material } of band) {
@@ -560,7 +594,8 @@ function build(id, depth) {
       material.opacity = 1 - Math.min(1, spread / 0.4);
       mesh.material = ride && spread > 0 ? material : original;
     }
-    layers.movement.visible = layers.glass.visible = spread > 0.01;
+    layers.movement.visible = spread > 0.01;
+    layers.glass.visible = spread > 0.01 || !!ride?.lamp || !!ride?.flight;
     layers.back.position.z = -2.85 * spread;
     layers.movement.position.z = -1.6 * spread;
     layers.dial.position.z = 1.28 * spread;
@@ -572,6 +607,7 @@ function build(id, depth) {
   root.position.z = 2.26;
   return root;
 }
+import { passage } from './passage.js';
 export function viewer(canvas, collection) {
   const context = canvas.getContext('webgl2', {antialias:true,alpha:true});
   if (!context) throw new Error('WebGL 2 unavailable, using image previews');
@@ -619,6 +655,7 @@ export function viewer(canvas, collection) {
   quad.frustumCulled = false;
   overlay.add(quad);
   const warmup = new T.WebGLRenderTarget(16, 16);
+  let fly;
   function select(index, time) {
     if (!models[index]) {
       models[index] = build(index, collection[index][3]);
@@ -647,7 +684,7 @@ export function viewer(canvas, collection) {
       ride,
     } = {},
   ) {
-    const ratio = Math.min(2, Math.max(1.3, devicePixelRatio), 2350 / Math.max(innerWidth, innerHeight));
+    const ratio = ride?.exporting ? 1 : render.economy ? .85 : Math.min(2, Math.max(1.3, devicePixelRatio), 2350 / Math.max(innerWidth, innerHeight));
     const px = ride ? Math.round(ride.w * ratio) : Math.min(
       1750,
       Math.round(
@@ -669,7 +706,7 @@ export function viewer(canvas, collection) {
     pivot.position.set(-focusX - 2.26 * Math.sin(1.04 * spread), -focusY, 0);
     camera.zoom = 1 + magnify - spread * 0.47;
     scene.environmentIntensity = 1.32 * (1 - 0.97 * night);
-    scene.environmentRotation.y = yaw * 0.55 + pitch * 0.3;
+    scene.environmentRotation.set(0,yaw * 0.55 + pitch * 0.3,0);
     key.intensity = 2.1 * (1 - 0.95 * night);
     axis.rotation.x = 0.19 * (1 - zoom) + pitch;
     axis.rotation.z = -0.425 * (1 - zoom) + spread * 0.26;
@@ -689,6 +726,12 @@ export function viewer(canvas, collection) {
     }
     camera.updateProjectionMatrix();
     key.position.set(-5 + 2.5 * Math.sin(pivot.rotation.y), 7 + pitch * 4, 4);
+    if(ride?.lamp){
+      const [x,y]=ride.lamp;
+      key.position.set(10*x,10*y,4);key.intensity=4;
+      scene.environmentRotation.y+=x*2;
+      scene.environmentRotation.x=y*1.4;
+    }
     const overlap = mix > 0 && mix < 1 && incoming !== index;
     if (overlap) {
       previous.setSize(size, size);
@@ -698,10 +741,34 @@ export function viewer(canvas, collection) {
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
     }
-    select(mix > 0 ? incoming : index, time);
-    const active = models[mix > 0 ? incoming : index];
+    if(custom)custom.visible=!!ride?.custom;
+    let active;
+    if(ride?.custom){
+      models.forEach(m=>m.visible=false);
+      active=custom;active.setTime(time);
+    }else{
+      select(mix > 0 ? incoming : index, time);
+      active = models[mix > 0 ? incoming : index];
+    }
     active.configure(spread, night, winding, ride);
-    renderer.render(scene, camera);
+    if(ride?.work)active.work(ride.work);
+    const flight = ride?.flight;
+    if (flight?.opacity > 0) {
+      fly ??= passage(scene.environment);
+      if (flight.opacity < 1) {
+        previous.setSize(size,height);
+        renderer.setRenderTarget(previous);
+        renderer.render(scene,camera);
+        renderer.setRenderTarget(null);
+      }
+      fly(renderer,size/height,flight.progress,flight.time);
+      if (flight.opacity < 1) {
+        blend.blendAlpha = 1-flight.opacity;
+        renderer.autoClear = false;
+        renderer.render(overlay,camera);
+        renderer.autoClear = true;
+      }
+    } else renderer.render(scene, camera);
     if (ride) {
       return (x, y, z) => {
         const v = active.localToWorld(new T.Vector3(x, y, z)).project(camera);
@@ -723,6 +790,14 @@ export function viewer(canvas, collection) {
       renderer.autoClear = true;
     }
   }
+  let custom;
+  render.design=(index,options)=>{
+    if(custom){
+      pivot.remove(custom);
+      custom.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.bumpMap?.dispose();o.material?.dispose()});
+    }
+    custom=build(index,collection[index][3],options);pivot.add(custom);
+  };
   render.portrait = (index) => {
     render(index, 0, new Date(), index, 0, { zoom: 1 });
     return canvas.toDataURL();
